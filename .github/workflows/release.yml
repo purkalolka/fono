@@ -953,6 +953,10 @@ jobs:
   publish-crate:
     name: Publish crates.io stub (binstall metadata)
     needs: [release]
+    # The stub exists so `cargo binstall fono` can resolve the upstream
+    # release. A fork has no registry token and must not publish under the
+    # upstream name, so the job stays on the upstream repository.
+    if: ${{ github.repository == 'bogdanr/fono' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
