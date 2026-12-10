@@ -186,8 +186,7 @@ fn realtime_selection(cfg: &AssistantCfg) -> Option<provider_catalog::RealtimePr
     if model.is_empty() {
         return None;
     }
-    let profile = provider_catalog::find("gemini")?.assistant.as_ref()?.realtime?;
-    (profile.model == model).then_some(profile)
+    provider_catalog::gemini_live_profile(model)
 }
 
 /// Resolve the Gemini API key for the realtime client, honouring an
