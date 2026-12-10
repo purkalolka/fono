@@ -84,6 +84,7 @@ fn stub_hooks() -> WebSettingsHooks {
     };
     let (list_dictation, list_threads, get_thread, delete_history) = history_stubs();
     WebSettingsHooks {
+        study: None,
         get_config: Arc::new(|| Ok(serde_json::json!({}))),
         put_config: Arc::new(|_| Box::pin(async { Ok(String::new()) })),
         set_secret: Arc::new(|_, _| Ok(())),
@@ -809,4 +810,41 @@ async fn agents_are_listed_and_tested_with_unsaved_settings() {
     let body: serde_json::Value = r.json().await.unwrap();
     assert_eq!(body["steps"][0], "box [\"ssh\",\"box\"]");
     handle.shutdown().await;
+}
+
+#[tokio::test]
+async fn study_route_requires_local_host_and_same_origin() {
+    let mut hooks = stub_hooks();
+    hooks.study = Some(Arc::new(|value| Box::pin(async move { Ok(value) })));
+    let server = WebSettingsServer::new(
+        WebSettingsConfig { port: 0, ..WebSettingsConfig::default() },
+        hooks,
+    )
+    .start()
+    .await
+    .unwrap();
+    let base = format!("http://{}", server.local_addr());
+    let client = reqwest::Client::new();
+    let request =
+        || client.post(format!("{base}/api/study")).json(&serde_json::json!({"action":"status"}));
+    let ok = request()
+        .header("Origin", &base)
+        .header("Sec-Fetch-Site", "same-origin")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(ok.status(), 200);
+    let payload: serde_json::Value = ok.json().await.unwrap();
+    assert_eq!(payload["action"], "status");
+    assert_eq!(
+        request().header("Origin", "https://example.test").send().await.unwrap().status(),
+        403
+    );
+    assert_eq!(request().header("Host", "example.test").send().await.unwrap().status(), 403);
+    assert_eq!(
+        request().header("Sec-Fetch-Site", "cross-site").send().await.unwrap().status(),
+        403
+    );
+    assert_eq!(client.get(format!("{base}/study.js")).send().await.unwrap().status(), 200);
+    server.shutdown().await;
 }

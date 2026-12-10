@@ -40,6 +40,8 @@ pub mod mcp_floor;
 pub mod models;
 pub mod session;
 pub mod speak_stream;
+#[cfg(all(target_os = "linux", feature = "realtime"))]
+mod study;
 pub mod variant;
 pub mod wake;
 pub mod welcome;

@@ -831,7 +831,8 @@ const FONO_SECTIONS = [
         panel = '<div class="subhead">Provider</div>'
           + pgrid(ASSISTANT_CLOUD_PROVIDERS, 'assistant-provider', gridB)
           + '<div style="margin-top:12px">'
-          + row('Model', 'Empty = provider default.', txt('assistant.cloud.model', { mono: true, w: 220, ph: pdef(ASSISTANT_PROVIDERS, b) }))
+          + row('Model', 'Empty = provider default.', txt('assistant.cloud.model', { mono: true, w: 220, ph: pdef(ASSISTANT_PROVIDERS, b) }).replace('/>', b === 'gemini' ? 'list="assistant-gemini-models" />' : '/>')
+            + (b === 'gemini' ? '<datalist id="assistant-gemini-models"><option value="gemini-4-live"><option value="gemini-3.8-live"><option value="gemini-3.1-flash-live-preview"></datalist>' : ''))
           + keyRow(ENV[b]) + '</div>';
       }
       return row('Enable assistant', 'Voice Q&A \u2014 ask a question, hear or read the answer.',
@@ -2633,6 +2634,7 @@ function currentView() {
   if (location.hash === '#/cache') return 'cache';
   if (location.hash === '#/history') return 'history';
   if (location.hash === '#/actions') return 'actions';
+  if (location.hash === '#/study') return 'study';
   if (location.hash === '#/welcome') return 'welcome';
   return 'settings';
 }
@@ -2644,6 +2646,8 @@ function showView() {
   document.getElementById('view-history').hidden = v !== 'history';
   document.getElementById('view-actions').hidden = v !== 'actions';
   document.getElementById('view-welcome').hidden = v !== 'welcome';
+  document.getElementById('view-study').hidden = v !== 'study';
+  if (v === 'study') openStudy(); else closeStudy();
   if (v === 'welcome') openWelcome(); else closeWelcome();
   paintTitle(v);
   if (v === 'doctor') renderDoctor();
@@ -2670,7 +2674,7 @@ window.addEventListener('hashchange', showView);
 // link for the view is marked as the current page.
 const VIEW_TITLE = {
   settings: 'Settings', doctor: 'System health', cache: 'Prompt cache',
-  history: 'History', actions: 'Tools & actions', welcome: 'Setup',
+  history: 'History', actions: 'Tools & actions', welcome: 'Setup', study: 'Study Copilot',
 };
 function paintTitle(v) {
   document.getElementById('verchip').textContent = VIEW_TITLE[v];

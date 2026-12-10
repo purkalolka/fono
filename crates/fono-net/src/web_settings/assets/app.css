@@ -705,3 +705,15 @@ p.cal-help { max-width: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+#studybtn { width: auto; padding: 0 9px; }
+.study-card { background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin: 0 0 12px; }
+.study-card h1, .study-card h2 { margin: 0 0 12px; }
+.study-card h2 { font-size: 15px; }
+.study-card p { margin: 8px 0 12px; overflow-wrap: anywhere; }
+.study-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.study-card .ctl { flex-wrap: wrap; }
+.study-card textarea { resize: vertical; width: min(440px, 100%); }
+.study-material { margin: 8px 0; overflow-wrap: anywhere; }
+.study-material summary { cursor: pointer; }
+.study-card pre { max-height: 24rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }

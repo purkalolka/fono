@@ -86,6 +86,7 @@ const MAX_HISTORY_LIMIT: usize = 500;
 pub const INDEX_HTML: &str = include_str!("assets/index.html");
 pub const APP_CSS: &str = include_str!("assets/app.css");
 pub const APP_JS: &str = include_str!("assets/app.js");
+const STUDY_JS: &str = include_str!("assets/study.js");
 /// Kept byte-identical to `fono-site/favicon.svg` so the settings page and
 /// the website show the same φ mark.
 pub const FAVICON_SVG: &str = include_str!("assets/favicon.svg");
@@ -401,10 +402,18 @@ pub type OnboardingFn = Arc<
         + Sync,
 >;
 
+/// Handle local Study Copilot requests in the daemon.
+pub type StudyFn = Arc<
+    dyn Fn(serde_json::Value) -> BoxFuture<'static, std::result::Result<serde_json::Value, String>>
+        + Send
+        + Sync,
+>;
+
 /// Hook closures supplied by the daemon layer. The server itself is a thin
 /// wire adapter with no config semantics.
 #[derive(Clone)]
 pub struct WebSettingsHooks {
+    pub study: Option<StudyFn>,
     pub get_config: GetConfigFn,
     pub put_config: PutConfigFn,
     pub set_secret: SetSecretFn,
@@ -642,6 +651,7 @@ fn static_asset(method: &Method, path: &str) -> Option<Response<ResBody>> {
             Some(asset(INDEX_HTML, "text/html; charset=utf-8"))
         }
         (&Method::GET, "/app.css") => Some(asset(APP_CSS, "text/css; charset=utf-8")),
+        (&Method::GET, "/study.js") => Some(asset(STUDY_JS, "text/javascript; charset=utf-8")),
         (&Method::GET, "/app.js") => Some(asset(APP_JS, "text/javascript; charset=utf-8")),
         (&Method::GET | &Method::HEAD, "/favicon.svg" | "/favicon.ico") => {
             Some(asset(FAVICON_SVG, "image/svg+xml"))
@@ -766,6 +776,7 @@ async fn route(req: Request<Incoming>, peer: SocketAddr, ctx: ServerCtx) -> Resp
         return res;
     }
     match (&method, path.as_str()) {
+        (&Method::POST, "/api/study") => route_study(req, peer, &ctx).await,
         (&Method::GET, "/api/meta") => json_ok(&(ctx.hooks.meta)()),
         (m, p) if p == "/api/apikeys" || p.starts_with("/api/apikeys/") => {
             route_api_keys(m, p, req, &ctx).await
@@ -813,6 +824,56 @@ async fn route(req: Request<Incoming>, peer: SocketAddr, ctx: ServerCtx) -> Resp
         (m, p) => route_settings(m, p, req, &ctx)
             .await
             .unwrap_or_else(|| error_response(StatusCode::NOT_FOUND, "not found")),
+    }
+}
+
+fn study_local_authority(authority: &str) -> bool {
+    authority
+        .parse::<hyper::http::uri::Authority>()
+        .is_ok_and(|authority| matches!(authority.host(), "localhost" | "127.0.0.1" | "[::1]"))
+}
+
+async fn route_study(
+    req: Request<Incoming>,
+    peer: SocketAddr,
+    ctx: &ServerCtx,
+) -> Response<ResBody> {
+    let host =
+        req.headers().get(hyper::header::HOST).and_then(|h| h.to_str().ok()).unwrap_or_default();
+    let origin = req.headers().get(hyper::header::ORIGIN);
+    let same_origin = origin.is_none_or(|value| {
+        value.to_str().is_ok_and(|origin| {
+            origin.strip_prefix("http://").or_else(|| origin.strip_prefix("https://")) == Some(host)
+        })
+    });
+    let same_site = req
+        .headers()
+        .get("sec-fetch-site")
+        .is_none_or(|site| site == "same-origin" || site == "none");
+    if !is_loopback(&peer) || !study_local_authority(host) || !same_origin || !same_site {
+        return error_response(
+            StatusCode::FORBIDDEN,
+            "Study Copilot is available only in the local Fono settings page",
+        );
+    }
+    let Some(study) = &ctx.hooks.study else {
+        return error_response(
+            StatusCode::NOT_IMPLEMENTED,
+            "This build does not include Study Copilot",
+        );
+    };
+    if req.headers().get(hyper::header::CONTENT_TYPE).is_none_or(|h| h != "application/json") {
+        return error_response(StatusCode::UNSUPPORTED_MEDIA_TYPE, "Expected application/json");
+    }
+    let Some(body) = read_json_body_limited(req, 12 * 1024 * 1024).await else {
+        return error_response(
+            StatusCode::BAD_REQUEST,
+            "Invalid or oversized Study Copilot request",
+        );
+    };
+    match study(body).await {
+        Ok(value) => json_ok(&value),
+        Err(error) => error_response(StatusCode::UNPROCESSABLE_ENTITY, &error),
     }
 }
 

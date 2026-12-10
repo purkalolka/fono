@@ -1088,3 +1088,7 @@ Implement the `fono_stt::SpeechToText` or `fono_polish::TextCleanup` async
 trait, register the factory in `crates/fono-{stt,polish}/src/registry.rs`,
 then expose the new variant in `fono_core::config::{SttBackend,PolishBackend}`.
 See `CONTRIBUTING.md` for full coding guidelines.
+
+## Gemini Live for Study Copilot
+
+The Linux Study Copilot page lets you select `gemini-4-live`, `gemini-3.8-live`, or `gemini-3.1-flash-live-preview`. It uses the same `GEMINI_API_KEY` as the Gemini provider and streams audio directly through the Gemini Developer API. Model selection is explicit. See [Study Copilot setup and usage](study-copilot.md) and [Google's model comparison](https://aistudio.google.com/docs/live-api/capabilities#model-comparison).

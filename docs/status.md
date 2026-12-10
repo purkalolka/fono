@@ -1,5 +1,9 @@
 # Fono — Project Status
-Last updated: 2026-12-08
+Last updated: 2026-12-10
+
+## 2026-12-10 — Study Copilot fork
+
+Added a local study profile and materials page, an audio-to-audio Gemini Live session and HTTP, import and protocol checks on `feature/study-copilot`. The build, release and Live evaluation status are tracked in `TESTING.md` and `EVALUATION.md`.
 
 ## 2026-12-08 — Release 0.23.0
 

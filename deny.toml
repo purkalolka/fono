@@ -57,6 +57,8 @@ ignore = [
 ]
 
 [licenses]
+# Study Copilot reuses locked encoding_rs (BSD-3-Clause and MIT/Apache-2.0)
+# plus getrandom and hex (MIT/Apache-2.0). All are covered by this allow-list.
 version = 2
 # Project is GPL-3.0-only. Dependencies must be GPL-3.0-compatible permissive
 # licenses (or LGPL, which links fine into a GPL-3.0 binary). Anything more
