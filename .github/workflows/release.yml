@@ -754,7 +754,9 @@ jobs:
           EOF
 
           mkdir -p dist-arch
-          (cd pkg && bsdtar --zstd -cf "../dist-arch/fono-${version}-1-x86_64.pkg.tar.zst" .)
+          # `.PKGINFO` must be the first entry and must not carry a `./` prefix,
+          # or pacman reports "missing package metadata" and refuses to install.
+          (cd pkg && bsdtar --zstd -cf "../dist-arch/fono-${version}-1-x86_64.pkg.tar.zst" .PKGINFO usr)
           ls -la dist-arch
 
       - uses: actions/upload-artifact@v7
