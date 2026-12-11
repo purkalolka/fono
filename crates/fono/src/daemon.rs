@@ -4839,6 +4839,8 @@ async fn spawn_web_settings(
         trusted_proxy: trusted_proxy(&cfg.trusted_proxy),
     };
     let hooks = web_settings_hooks(paths, orchestrator, wake, &auth, llm_ctl, wyoming_ctl);
+    #[cfg(all(target_os = "linux", feature = "realtime"))]
+    let hooks = fono_net::WebSettingsHooks { study: Some(crate::study::hook(paths)), ..hooks };
     match fono_net::WebSettingsServer::new(server_cfg, hooks)
         .with_auth(auth.verifier(), auth.usage_sink())
         .start()
@@ -5012,6 +5014,7 @@ fn web_settings_hooks(
     let (list_dictation, list_threads, get_thread, delete_history) = history_hooks(paths);
 
     fono_net::WebSettingsHooks {
+        study: None,
         get_config,
         put_config,
         set_secret,

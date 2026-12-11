@@ -192,6 +192,9 @@ crossbeam-channel = { workspace = true }
 tempfile = { workspace = true }
 once_cell = { workspace = true }
 regex = { workspace = true }
+encoding_rs = "0.8"
+getrandom = { workspace = true }
+hex = { workspace = true }
 futures = { workspace = true }
 tokio-stream = { workspace = true, optional = true }
 # Home Assistant websocket API (`fono config languages --from-home-assistant`).

@@ -37,6 +37,8 @@
 //!
 //! Increment 2 of the realtime arc; see the realtime design plan.
 
+pub mod study;
+
 use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
 use base64::engine::general_purpose::STANDARD as BASE64;
@@ -363,6 +365,8 @@ struct ServerContent {
     interrupted: bool,
     #[serde(default, rename = "turnComplete")]
     turn_complete: bool,
+    #[serde(default, rename = "interactionStatus")]
+    interaction_status: String,
 }
 
 #[derive(Deserialize, Debug, Default)]

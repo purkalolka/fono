@@ -210,6 +210,14 @@ assistant provider.
 
 Newest first.
 
+- ![v0.24.0](https://img.shields.io/badge/v0.24.0-2026--12--11-blue?style=flat-square)
+  **Study Copilot rehearses a lab defense out loud.** A Study page keeps local
+  lab profiles with imported notes and source files, shows exactly what will be
+  sent, and then talks the material through with Gemini Live in Russian, with
+  the answer spoken while it is still being written. The model is chosen per
+  profile, the microphone and output are pinned for the session, and the
+  conversation resumes after a dropped connection.
+
 - ![v0.23.0](https://img.shields.io/badge/v0.23.0-2026--12--08-blue?style=flat-square)
   **The assistant hands work to coding agents.** Ask for something that needs
   your computer and the assistant hands it to OpenCode, Goose, Gemini CLI,

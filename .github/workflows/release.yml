@@ -754,7 +754,9 @@ jobs:
           EOF
 
           mkdir -p dist-arch
-          (cd pkg && bsdtar --zstd -cf "../dist-arch/fono-${version}-1-x86_64.pkg.tar.zst" .)
+          # `.PKGINFO` must be the first entry and must not carry a `./` prefix,
+          # or pacman reports "missing package metadata" and refuses to install.
+          (cd pkg && bsdtar --zstd -cf "../dist-arch/fono-${version}-1-x86_64.pkg.tar.zst" .PKGINFO usr)
           ls -la dist-arch
 
       - uses: actions/upload-artifact@v7
@@ -953,6 +955,10 @@ jobs:
   publish-crate:
     name: Publish crates.io stub (binstall metadata)
     needs: [release]
+    # The stub exists so `cargo binstall fono` can resolve the upstream
+    # release. A fork has no registry token and must not publish under the
+    # upstream name, so the job stays on the upstream repository.
+    if: ${{ github.repository == 'bogdanr/fono' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

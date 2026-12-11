@@ -152,6 +152,7 @@ Pick **Settings…** in the tray and every option opens as a searchable page in 
 - [Quickstart](docs/quickstart.md): your first dictation and the commands you'll reach for next
 - [Configuration](docs/configuration.md): every key in `config.toml`
 - [Providers](docs/providers.md): speech-to-text, cleanup, assistant and text-to-speech providers
+- [Study Copilot](docs/study-copilot.md): voice Q&A for laboratory materials on Linux
 - [Coding agents](docs/coding-agents.md): voice tools for Claude Code, Codex, OpenCode, Cursor and others, and handing them work
 - [Home Assistant](docs/home-assistant.md): the Home Assistant app, or the Docker image as a Wyoming server
 - [Network speakers](docs/network-speakers.md): speak through a Nest Hub, Cast speaker, UPnP device or ESPHome satellite

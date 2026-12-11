@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] — 2026-12-11
+
+### Added
+
+- **Study Copilot rehearses a lab defense out loud.** Study is a page in the
+  settings. Keep one local profile per lab, import your notes and source files
+  (PDF, DOCX, TXT, CPP, H, or a whole folder that follows `.gitignore`), check
+  exactly what will be sent, then talk the material through with Gemini Live in
+  Russian and hear the answers as speech while they are still being generated.
+  Each profile sets the answer language, the length, the prompt and an optional
+  focus file or symbol. Imported pages keep their numbers, DOCX keeps headings,
+  paragraphs and tables, and code keeps its line numbers. A profile holds at
+  most 96 files, 8 MiB each and 2 MiB of extracted text. Profiles can be
+  duplicated, exported and imported. See `docs/study-copilot.md`.
+- **Pick the Gemini Live model for each profile.** Gemini 4 Live is the
+  default, with Gemini 3.8 Live and Gemini 3.1 Flash Live Preview selectable. A
+  check button verifies that the chosen model accepts a session without sending
+  your materials or opening the microphone.
+- **The conversation survives a dropped connection.** Fono reconnects, resumes
+  the same session and does not send the materials a second time. When Google
+  asks Fono to move to a new connection, it moves the same way. Closing the
+  Study page ends capture.
+
+### Changed
+
+- **Document import uses `pdftotext`, `bsdtar` and `xsltproc`.** The build notes
+  and `docs/study-copilot.md` list them with the audio tools for PipeWire and
+  PulseAudio.
+
 ## [0.23.0] — 2026-12-08
 
 ### Added

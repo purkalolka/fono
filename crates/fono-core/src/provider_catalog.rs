@@ -438,6 +438,19 @@ pub struct CloudProvider {
     pub onboarding: Onboarding,
 }
 
+/// Default model for new Study Copilot profiles.
+pub const STUDY_DEFAULT_MODEL: &str = "gemini-4-live";
+
+pub const GEMINI_LIVE_MODELS: &[&str] =
+    &[STUDY_DEFAULT_MODEL, "gemini-3.8-live", "gemini-3.1-flash-live-preview"];
+
+pub fn gemini_live_profile(model: &str) -> Option<RealtimeProfile> {
+    let model = model.strip_prefix("models/").unwrap_or(model);
+    let model = GEMINI_LIVE_MODELS.iter().copied().find(|&id| id == model)?;
+    let default = find("gemini")?.assistant?.realtime?;
+    Some(RealtimeProfile { model, ..default })
+}
+
 /// Canonical capability catalogue. Order matches the wizard's
 /// "recommended first" presentation.
 pub const CLOUD_PROVIDERS: &[CloudProvider] = &[

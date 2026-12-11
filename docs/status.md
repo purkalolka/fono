@@ -1,5 +1,19 @@
 # Fono — Project Status
-Last updated: 2026-12-08
+Last updated: 2026-12-11
+
+## 2026-12-11 — Study Copilot release 0.24.0
+
+CI on PR #1 passed: fmt, clippy, 2 281 tests, the equivalence gate and the
+size gate on every Linux variant. The `cpu` x86_64 ship binary measures
+26 159 064 B against the 26 214 400 B budget, so only 54 KiB of headroom
+remains there. The macOS Metal gate had to be rerun after GitHub pulled its
+queued job. Version bumped to 0.24.0 and tagged; the packages come from the
+release workflow. Real Gemini Live evaluation is still open, see
+`EVALUATION.md`.
+
+## 2026-12-10 — Study Copilot fork
+
+Added a local study profile and materials page, an audio-to-audio Gemini Live session and HTTP, import and protocol checks on `feature/study-copilot`. The build, release and Live evaluation status are tracked in `TESTING.md` and `EVALUATION.md`.
 
 ## 2026-12-08 — Release 0.23.0
 
