@@ -14,7 +14,8 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=read-only
 ReadWritePaths=%h/.config/fono %h/.local/share/fono %h/.cache/fono %h/.local/state/fono
-PrivateTmp=true
+# The X11 socket lives in /tmp/.X11-unix. A private /tmp hides it from the
+# hotkey listener, which then cannot open the display.
 
 [Install]
 WantedBy=default.target
