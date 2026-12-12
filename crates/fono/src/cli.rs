@@ -1734,12 +1734,25 @@ fn add_home_assistant_tools(cfg: &mut Config, url: &str) -> bool {
     true
 }
 
-/// `fono config web` — make sure `[server.web]` is enabled, then open
-/// the settings page in the default browser if the daemon's listener
-/// answers. The CLI cannot start the listener inside a running daemon;
-/// when the port is closed it prints what to do instead (restart the
-/// daemon, or use the tray's "Settings…" entry which lazy-starts it).
+/// How the settings port answered `GET /api/meta`.
+enum SettingsProbe {
+    /// Fono's own settings server is up.
+    Fono,
+    /// Another program holds the port.
+    Foreign,
+    /// Nothing accepts connections.
+    Down,
+}
+
+/// `fono config web` — make sure `[server.web]` is enabled, then open the
+/// settings page in the default browser. Starts the daemon when it is not
+/// running, so the desktop launcher works whether Fono is up or not.
 fn config_web_cmd(paths: &Paths) -> Result<()> {
+    // A fresh install has no config yet, and writing one here would skip
+    // the first-run wizard. Hand the click to the daemon instead.
+    if !paths.config_file().exists() {
+        return start_daemon();
+    }
     let mut cfg = Config::load(&paths.config_file())?;
     if !cfg.server.web.enabled {
         cfg.server.web.enabled = true;
@@ -1751,26 +1764,107 @@ fn config_web_cmd(paths: &Paths) -> Result<()> {
     // Loopback callers are always trusted, so a locally-opened settings
     // page needs no token in the URL.
     let url = format!("http://{host}:{}/", web.port);
-    let listening = std::net::ToSocketAddrs::to_socket_addrs(&format!("{host}:{}", web.port))
-        .ok()
-        .and_then(|mut a| a.next())
-        .is_some_and(|addr| {
-            std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(500))
-                .is_ok()
-        });
-    if listening {
-        println!("Opening {url}");
-        crate::daemon::open_url(&url);
-    } else {
-        println!(
-            "The settings page isn't listening on {host}:{} yet.\n\
-             Start (or restart) the daemon — `fono` — then rerun `fono config web`,\n\
-             or click \"Settings…\" in the tray menu, which starts it on demand.\n\
-             URL: {url}",
-            web.port
-        );
+    match probe_settings(host, web.port) {
+        SettingsProbe::Fono => open_settings(&url),
+        SettingsProbe::Foreign => println!(
+            "Another program answers on {host}:{}, so Fono cannot use that port.\n\
+             Stop it, or set a different [server.web].port in {}.\nURL: {url}",
+            web.port,
+            paths.config_file().display()
+        ),
+        SettingsProbe::Down => {
+            // A live IPC socket means the daemon is up with its web
+            // listener switched off. Nothing outside can start it, so say
+            // where to click instead of leaving a bare "not listening".
+            if paths.client_ipc_socket_candidates().iter().any(|p| p.exists()) {
+                println!(
+                    "Fono is running but its settings page is off.\n\
+                     Restart Fono (tray → Stop Fono, then start it again) and retry.\n\
+                     URL: {url}"
+                );
+                return Ok(());
+            }
+            start_daemon()?;
+            for _ in 0..60 {
+                if matches!(probe_settings(host, web.port), SettingsProbe::Fono) {
+                    open_settings(&url);
+                    return Ok(());
+                }
+                std::thread::sleep(std::time::Duration::from_millis(250));
+            }
+            println!(
+                "Fono did not open its settings page on {host}:{}.\n\
+                 Start it with `fono` and check the log (`fono doctor -f`).\nURL: {url}",
+                web.port
+            );
+        }
     }
     Ok(())
+}
+
+fn open_settings(url: &str) {
+    println!("Opening {url}");
+    crate::daemon::open_url(url);
+}
+
+/// Start `fono` in its own process group so the launcher can exit while the
+/// daemon keeps running.
+fn start_daemon() -> Result<()> {
+    let exe = std::env::current_exe().context("locate the fono binary")?;
+    let mut cmd = std::process::Command::new(exe);
+    cmd.stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+    cmd.spawn().context("start the fono daemon")?;
+    Ok(())
+}
+
+/// Ask the port whether Fono itself answers there. `GET /api/meta` is
+/// loopback-trusted, so no token is needed.
+fn probe_settings(host: &str, port: u16) -> SettingsProbe {
+    use std::io::{Read, Write};
+    use std::net::{TcpStream, ToSocketAddrs};
+    let Some(addr) = (host, port).to_socket_addrs().ok().and_then(|mut a| a.next()) else {
+        return SettingsProbe::Down;
+    };
+    let Ok(mut stream) = TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(400))
+    else {
+        return SettingsProbe::Down;
+    };
+    let _ = stream.set_read_timeout(Some(std::time::Duration::from_millis(800)));
+    let _ = stream.set_write_timeout(Some(std::time::Duration::from_millis(400)));
+    let request =
+        format!("GET /api/meta HTTP/1.1\r\nHost: {host}:{port}\r\nConnection: close\r\n\r\n");
+    if stream.write_all(request.as_bytes()).is_err() {
+        return SettingsProbe::Foreign;
+    }
+    let mut body = Vec::new();
+    let mut buf = [0u8; 4096];
+    loop {
+        match stream.read(&mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => {
+                body.extend_from_slice(&buf[..n]);
+                if body.len() > 512 * 1024 {
+                    break;
+                }
+            }
+        }
+    }
+    let text = String::from_utf8_lossy(&body);
+    if text.starts_with("HTTP/1.1 200")
+        && text.contains("\"version\"")
+        && text.contains("\"secrets\"")
+    {
+        SettingsProbe::Fono
+    } else {
+        SettingsProbe::Foreign
+    }
 }
 
 async fn models_cmd(paths: &Paths, action: ModelsCmd) -> Result<()> {
