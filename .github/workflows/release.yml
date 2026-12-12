@@ -720,44 +720,8 @@ jobs:
           stem="fono-v${version}-x86_64"
           sudo apt-get update -qq
           sudo apt-get install -y -qq libarchive-tools zstd
-
-          mkdir -p pkg/usr/bin pkg/usr/share/doc/fono \
-            pkg/usr/share/applications pkg/usr/share/icons/hicolor/scalable/apps \
-            pkg/usr/lib/systemd/user
           tar -xzf "linux-bin/${stem}.tar.gz" -C /tmp
-          install -m0755 "/tmp/${stem}/fono" pkg/usr/bin/fono
-          install -m0644 README.md LICENSE CHANGELOG.md pkg/usr/share/doc/fono/
-          install -m0644 packaging/slackbuild/fono/fono.desktop pkg/usr/share/applications/fono.desktop
-          install -m0644 packaging/slackbuild/fono/fono.svg pkg/usr/share/icons/hicolor/scalable/apps/fono.svg
-          install -m0644 packaging/systemd/fono.service pkg/usr/lib/systemd/user/fono.service
-
-          size="$(du -sb pkg | cut -f1)"
-          cat > pkg/.PKGINFO <<EOF
-          pkgname = fono
-          pkgbase = fono
-          pkgver = ${version}-1
-          pkgdesc = Native desktop voice dictation tool
-          url = https://github.com/bogdanr/fono
-          builddate = $(date +%s)
-          packager = Bogdan Rădulescu <bogdan@nimblex.net>
-          size = ${size}
-          arch = x86_64
-          license = GPL-3.0-only
-          depend = glibc
-          depend = gcc-libs
-          depend = alsa-lib
-          depend = gtk3
-          depend = libayatana-appindicator
-          optdepend = xsel: X11 clipboard fallback
-          optdepend = xclip: X11 clipboard fallback
-          optdepend = wl-clipboard: Wayland clipboard fallback
-          EOF
-
-          mkdir -p dist-arch
-          # `.PKGINFO` must be the first entry and must not carry a `./` prefix,
-          # or pacman reports "missing package metadata" and refuses to install.
-          (cd pkg && bsdtar --zstd -cf "../dist-arch/fono-${version}-1-x86_64.pkg.tar.zst" .PKGINFO usr)
-          ls -la dist-arch
+          bash scripts/package-arch.sh "/tmp/${stem}/fono" "$version" 1 dist-arch
 
       - uses: actions/upload-artifact@v7
         with:

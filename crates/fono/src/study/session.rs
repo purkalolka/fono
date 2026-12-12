@@ -122,6 +122,11 @@ impl Running {
     pub fn send(&self, command: Command) -> Result<()> {
         self.tx.try_send(command).map_err(|_| anyhow!("Сессия не принимает команды."))
     }
+
+    pub async fn stop(mut self) {
+        let _ = self.tx.send(Command::Stop).await;
+        let _ = (&mut self.task).await;
+    }
 }
 
 fn set_phase(status: &SharedStatus, phase: Phase, mic: bool, message: &str) {

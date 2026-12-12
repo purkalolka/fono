@@ -2,6 +2,11 @@ name: CI
 
 on:
   workflow_dispatch:
+    inputs:
+      arch_package:
+        description: Upload an installable Arch Linux package
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths-ignore:
@@ -21,7 +26,7 @@ on:
       - ".github/PULL_REQUEST_TEMPLATE.md"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ inputs.arch_package && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -384,6 +389,21 @@ jobs:
           fi
           echo "size-budget gate passed (${{ matrix.variant }}, ${{ matrix.arch }}); NEEDED:"
           printf "  %s\n" ${actual_needed}
+
+      - name: Package the checked binary for Arch Linux
+        if: inputs.arch_package && matrix.variant == 'cpu' && matrix.arch == 'x86_64'
+        run: |
+          sudo apt-get install -y -qq libarchive-tools zstd
+          version="$(awk -F '"' '/^version = "/ { print $2; exit }' Cargo.toml)"
+          bash scripts/package-arch.sh target/${{ matrix.target }}/release-slim/fono "$version" 2 dist-arch
+
+      - name: Upload the Arch Linux package
+        if: inputs.arch_package && matrix.variant == 'cpu' && matrix.arch == 'x86_64'
+        uses: actions/upload-artifact@v7
+        with:
+          name: fono-pkg-arch
+          path: dist-arch/*.pkg.tar.zst
+          if-no-files-found: error
 
       - name: Install cargo-bloat (prebuilt)
         if: always()
