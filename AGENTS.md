@@ -133,6 +133,10 @@ section is the durable backup in case the skill is unavailable.
 
 ## Hard rules for agent sessions
 
+### Build and test policy for this checkout
+
+Run compilation, Clippy, automated tests, size checks, and release builds in GitHub Actions. Use the runner results for the project gates below. Ask before running any of those jobs on this computer. Use already-built artifacts for local smoke tests. This policy takes precedence over upstream instructions below that call for running gates locally. Existing authorization requirements for pushing branches, tags, or publishing releases still apply.
+
 - **Always run builds and tests under `nice -n 10`.** Every `cargo`
   invocation (`build`, `check`, `clippy`, `test`, `run`) and every
   `./tests/check.sh` run must be prefixed with `nice -n 10 …`, so a long
