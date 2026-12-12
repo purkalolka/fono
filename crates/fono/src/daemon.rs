@@ -1134,7 +1134,7 @@ pub async fn run(paths: &Paths, verbosity: Verbosity) -> Result<()> {
     // available — degraded mode (no orchestrator) skips it because
     // there is nothing to drive the live state through.
     // ---------------------------------------------------------------
-    {
+    let action_dispatch = {
         let fsm = Arc::clone(&fsm);
         let tray = Arc::clone(&tray);
         let orch_for_dispatch = orchestrator.clone();
@@ -1192,8 +1192,8 @@ pub async fn run(paths: &Paths, verbosity: Verbosity) -> Result<()> {
                     }
                 }
             }
-        });
-    }
+        })
+    };
 
     // Every way of stopping the daemon (tray Stop Fono, `fono` asking over IPC,
     // SIGTERM, Ctrl-C) ends the accept loop below the same way, so `run()`
@@ -1711,7 +1711,9 @@ pub async fn run(paths: &Paths, verbosity: Verbosity) -> Result<()> {
         std::process::exit(0);
     });
     tray_dispatch.abort();
+    action_dispatch.abort();
     drop(listener);
+    wake.set_idle(false);
     if let Some(web) = web_settings.lock().await.take() {
         web.shutdown().await;
     }
@@ -1720,7 +1722,15 @@ pub async fn run(paths: &Paths, verbosity: Verbosity) -> Result<()> {
     let _ = mcp_cancel_tx.send(());
     // Use normal cancellation to release capture and restore system sound.
     if let Some(ref orch) = orchestrator {
-        orch.on_assistant_stop().await;
+        if matches!(
+            fsm.lock().await.state(),
+            FsmState::AssistantRecording
+                | FsmState::AssistantThinking
+                | FsmState::AssistantSpeaking
+                | FsmState::AssistantLive
+        ) {
+            orch.on_assistant_stop().await;
+        }
         orch.on_cancel().await;
     }
     agent_jobs.shutdown().await;
