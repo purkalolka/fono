@@ -21,6 +21,12 @@ The home page is [fono.page](https://fono.page).
 
 ![Recently shipped](https://img.shields.io/badge/Recently_shipped-6e7681?style=for-the-badge)
 
+**[v0.24.1 — Stop Fono, and the launcher opens settings again](#shipped)**  
+The tray stops the microphone, Study and the local servers, not just the
+process. Clicking Fono opens the settings page whether it is running or not,
+and Fono starts under systemd without crashing on a hidden X11 socket.
+*(2026-12-12)*
+
 **[v0.23.0 — The assistant hands work to coding agents](#shipped)**  
 Say "turn the volume up" or "ask OpenCode why the tests fail" and the assistant
 hands the job to OpenCode, Goose, Gemini CLI, Claude Code or Codex, then says
@@ -209,6 +215,13 @@ assistant provider.
 ## Shipped
 
 Newest first.
+
+- ![v0.24.1](https://img.shields.io/badge/v0.24.1-2026--12--12-blue?style=flat-square)
+  **Stop Fono from the tray, and the launcher opens settings again.** Quit is
+  now **Stop Fono**: it stops the microphone, the Study session, the local
+  servers and the settings listener before the process exits. The desktop
+  launcher opens the settings page whether the daemon is running or not, and
+  the packaged user unit starts without crashing on the X11 socket.
 
 - ![v0.24.0](https://img.shields.io/badge/v0.24.0-2026--12--11-blue?style=flat-square)
   **Study Copilot rehearses a lab defense out loud.** A Study page keeps local

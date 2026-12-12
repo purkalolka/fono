@@ -1,5 +1,63 @@
 # Fono — Project Status
-Last updated: 2026-12-11
+Last updated: 2026-12-12
+
+## 2026-12-12 — Launcher, systemd start and API keys fixed
+
+Clicking Fono in the menu now opens the settings page instead of starting a
+second daemon that refused to run. `fono config web` asks `/api/meta` who
+holds the port and starts the daemon when none is running, so the packaged
+launcher no longer needs a per-user script.
+
+The user units no longer set `PrivateTmp=true`: it hid `/tmp/.X11-unix`, and
+the hotkey listener crashed on the null display. The listener now also takes
+the X11 backend only when the display socket is visible, so a sandbox without
+it runs without hotkeys instead of crashing.
+
+API-key rows stay usable while their feature is switched off, so the Gemini
+key can be set from the Study workflow without enabling the assistant first.
+
+`EVALUATION.md` now records the one live turn that was verified and still
+lists the twenty-question run, pronunciation, reconnects and headphones as
+unmeasured.
+
+## 2026-12-12 — Stop Fono from the tray
+
+The tray now offers **Stop Fono**. It uses the daemon's normal exit path,
+stops the local listeners and ends active Study, dictation and assistant
+work. The manual CI run can package the checked Linux CPU binary for Arch.
+
+## 2026-12-12 — Study waits for a pause and Fono starts on demand
+
+The built-in microphone's capture gain was +30 dB. During the reported
+silence, every measured 20 ms frame exceeded Study's end-of-speech threshold,
+so the session kept listening. At 0 dB capture gain, the measured background
+fell below that threshold. Study was paused and resumed with the new gain.
+
+Automatic startup is now disabled on this desktop. The local menu launcher
+starts the user service on demand and opens settings when the listener is
+ready. The running service was kept available for the Study check.
+
+## 2026-12-12 — Study Copilot response on the installed daemon
+
+The active Study session completed a Gemini Live turn and passed the audio
+to PipeWire. It reported no playback errors or reconnects and returned to
+listening. The selected output resolved to the built-in speakers, and the
+user confirmed hearing the reply. The earlier silence was not reproduced.
+
+## 2026-12-12 — Open Fono from the application menu
+
+The installed Linux launcher ran `fono` while the systemd user service was
+already running, so Fono refused to start a second daemon. On this checkout's
+desktop, a per-user launcher now runs `fono config web`. Launching it opens
+the configured settings URL, which returned HTTP 200 while the same daemon
+kept running. The packaged launcher still needs a fix for other installs.
+
+On Omarchy, systemd launched Fono before UWSM exported the Wayland session,
+so Fono skipped the tray. The local user unit now starts with
+`graphical-session.target` and gives the tray watcher up to 10 seconds to
+register. Restarting Fono in the current session registered its tray item
+with Quickshell. The icon is in the collapsible tray. Automatic startup was
+later disabled at the user's request.
 
 ## 2026-12-11 — Study Copilot release 0.24.0
 
