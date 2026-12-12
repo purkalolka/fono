@@ -13,7 +13,7 @@
 
 use anyhow::Result;
 use tokio::sync::mpsc;
-use tracing::info;
+use tracing::{info, warn};
 
 use crate::fsm::HotkeyAction;
 use crate::listener::{HotkeyBindings, ListenerHandle};
@@ -88,7 +88,44 @@ impl HotkeyBackend {
 /// degrade gracefully in the listener itself.
 #[must_use]
 pub fn detect_backend(forced: Option<HotkeyBackend>) -> HotkeyBackend {
-    detect_backend_with(forced, |k| std::env::var_os(k).is_some_and(|v| !v.is_empty()))
+    let backend =
+        detect_backend_with(forced, |k| std::env::var_os(k).is_some_and(|v| !v.is_empty()));
+    gate_on_display(backend, || display_reachable(&std::env::var("DISPLAY").unwrap_or_default()))
+}
+
+/// Path of the X11 socket a `DISPLAY` value points at, when one can be
+/// derived. `:0` and `:0.0` mean `/tmp/.X11-unix/X0`, an absolute socket
+/// path is used as is, and a `host:0` TCP display has no local socket.
+fn x11_socket_path(display: &str) -> Option<std::path::PathBuf> {
+    if let Some(rest) = display.strip_prefix(':') {
+        let number = rest.split('.').next().unwrap_or(rest);
+        if !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) {
+            return Some(std::path::PathBuf::from(format!("/tmp/.X11-unix/X{number}")));
+        }
+        return None;
+    }
+    if display.starts_with('/') {
+        return Some(std::path::PathBuf::from(display));
+    }
+    None
+}
+
+/// Whether the X server behind `DISPLAY` can be reached at all. A TCP
+/// display has no local socket to check, so it counts as reachable.
+fn display_reachable(display: &str) -> bool {
+    x11_socket_path(display).is_none_or(|path| path.exists())
+}
+
+/// Pick the X11 listener only when the display socket is visible. A
+/// sandbox with a private `/tmp` hides it, and `global-hotkey` then dies
+/// in `XDefaultRootWindow` on a null display instead of running without
+/// hotkeys.
+fn gate_on_display(backend: HotkeyBackend, reachable: impl FnOnce() -> bool) -> HotkeyBackend {
+    if backend != HotkeyBackend::X11 || reachable() {
+        return backend;
+    }
+    warn!("hotkeys disabled: DISPLAY is set but its X11 socket is not reachable");
+    HotkeyBackend::Disabled
 }
 
 /// Test seam for [`detect_backend`] with an injectable env-lookup.
@@ -236,6 +273,27 @@ mod tests {
     fn auto_detect_disabled_when_headless() {
         let b = detect_backend_with(None, |_| false);
         assert_eq!(b, HotkeyBackend::Disabled);
+    }
+
+    #[test]
+    fn x11_socket_path_from_display() {
+        let unix = |n: &str| Some(std::path::PathBuf::from(format!("/tmp/.X11-unix/X{n}")));
+        assert_eq!(x11_socket_path(":0"), unix("0"));
+        assert_eq!(x11_socket_path(":12.0"), unix("12"));
+        assert_eq!(
+            x11_socket_path("/tmp/other/X9"),
+            Some(std::path::PathBuf::from("/tmp/other/X9"))
+        );
+        assert_eq!(x11_socket_path("workstation:0"), None);
+        assert_eq!(x11_socket_path(""), None);
+    }
+
+    #[test]
+    fn x11_listener_needs_a_reachable_display() {
+        assert_eq!(gate_on_display(HotkeyBackend::X11, || false), HotkeyBackend::Disabled);
+        assert_eq!(gate_on_display(HotkeyBackend::X11, || true), HotkeyBackend::X11);
+        assert_eq!(gate_on_display(HotkeyBackend::Portal, || false), HotkeyBackend::Portal);
+        assert_eq!(gate_on_display(HotkeyBackend::Disabled, || false), HotkeyBackend::Disabled);
     }
 
     /// macOS has no display env vars — auto-detect always lands on the

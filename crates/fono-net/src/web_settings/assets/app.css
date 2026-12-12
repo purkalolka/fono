@@ -321,6 +321,8 @@ input[type="checkbox"]:not(.toggle), input[type="radio"] { accent-color: var(--a
 .wake-row > div:first-child > .input { width: 100%; }
 .section-off .row:not(.master), .section-off .pgrid, .section-off .subhead, .section-off .prompt-d,
 .section-off .wake-row, .section-off .srv-card { opacity: .4; pointer-events: none; }
+/* A key is needed before the feature it enables can be switched on. */
+.section-off .row.key-row { opacity: 1; pointer-events: auto; }
 .prompt-d { border-top: 1px solid var(--line); padding: 14px 0; }
 .prompt-d > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; min-height: 28px; }
 .prompt-d > summary::-webkit-details-marker { display: none; }

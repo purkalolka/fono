@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.1] — 2026-12-12
+
+### Fixed
+
+- **The desktop launcher opens the settings page again.** Clicking Fono while
+  it was already running started a second copy that refused to run, so nothing
+  happened. The launcher now opens the settings page, starting Fono first when
+  it is not running.
+- **`fono config web` no longer calls a foreign server a success.** When
+  another program held the port, the command opened that page anyway. It now
+  asks `/api/meta` who is there and names the conflicting port.
+- **Fono starts under systemd without crashing.** The user unit kept a private
+  `/tmp`, which hid `/tmp/.X11-unix`; the hotkey listener then crashed on a
+  display that would not open. The unit shares `/tmp` again, and the listener
+  skips the X11 backend when it cannot see the display socket.
+- **API keys can be set while their feature is switched off.** A key row is
+  no longer disabled together with the feature it belongs to, so the Gemini key
+  can be entered from the Study workflow.
+
+### Changed
+
+- The tray's Quit entry is now **Stop Fono**. It stops the microphone, the
+  Study session, the local servers and the settings listener before exiting.
+
 ## [0.24.0] — 2026-12-11
 
 ### Added

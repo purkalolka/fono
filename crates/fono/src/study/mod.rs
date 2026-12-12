@@ -7,6 +7,7 @@ mod session;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use anyhow::{anyhow, bail, Result};
@@ -24,11 +25,12 @@ use self::profile::{
 };
 use self::session::{Command, Running, Status};
 
-struct Study {
+pub struct Study {
     root: PathBuf,
     secrets: PathBuf,
     store: Mutex<()>,
     runtime: Mutex<Option<Running>>,
+    stopping: AtomicBool,
 }
 
 #[derive(Deserialize)]
@@ -59,24 +61,37 @@ enum Request {
     ClearTranscript { id: String },
 }
 
-pub fn hook(paths: &Paths) -> fono_net::web_settings::StudyFn {
-    let study = Arc::new(Study {
-        root: paths.data_dir.join("study"),
-        secrets: paths.secrets_file(),
-        store: Mutex::new(()),
-        runtime: Mutex::new(None),
-    });
-    Arc::new(move |value| {
-        let study = study.clone();
-        Box::pin(async move {
-            let request = serde_json::from_value(value)
-                .map_err(|e| format!("Некорректный запрос Study Copilot: {e}"))?;
-            study.request(request).await.map_err(|e| format!("{e:#}"))
-        })
-    })
-}
-
 impl Study {
+    pub(crate) fn new(paths: &Paths) -> Self {
+        Self {
+            root: paths.data_dir.join("study"),
+            secrets: paths.secrets_file(),
+            store: Mutex::new(()),
+            runtime: Mutex::new(None),
+            stopping: AtomicBool::new(false),
+        }
+    }
+
+    pub(crate) fn hook(self: &Arc<Self>) -> fono_net::web_settings::StudyFn {
+        let study = self.clone();
+        Arc::new(move |value| {
+            let study = study.clone();
+            Box::pin(async move {
+                let request = serde_json::from_value(value)
+                    .map_err(|e| format!("Некорректный запрос Study Copilot: {e}"))?;
+                study.request(request).await.map_err(|e| format!("{e:#}"))
+            })
+        })
+    }
+
+    pub(crate) async fn shutdown(&self) {
+        self.stopping.store(true, Ordering::Relaxed);
+        let session = self.runtime.lock().await.take();
+        if let Some(session) = session {
+            session.stop().await;
+        }
+    }
+
     async fn request(&self, request: Request) -> Result<Value> {
         match request {
             Request::Devices => Ok(serde_json::to_value(audio::devices().await?)?),
@@ -162,6 +177,9 @@ impl Study {
     async fn start(&self, id: String, confirmed_files: Vec<String>) -> Result<Value> {
         let _guard = self.store.lock().await;
         let mut runtime = self.runtime.lock().await;
+        if self.stopping.load(Ordering::Relaxed) {
+            bail!("Fono завершает работу.");
+        }
         if runtime.as_ref().is_some_and(Running::active) {
             bail!("Учебная сессия уже запущена.");
         }

@@ -437,7 +437,7 @@ pub fn build(t: &MenuInputs<'_>) -> Vec<MenuNode> {
     items.push(MenuNode::item("Connect a service…", TrayAction::OpenWelcome));
     items.push(MenuNode::item("Settings…", TrayAction::OpenSettingsWeb));
     items.push(MenuNode::Separator);
-    items.push(MenuNode::item("Quit", TrayAction::Quit));
+    items.push(MenuNode::item("Stop Fono", TrayAction::Quit));
 
     items
 }
@@ -790,7 +790,7 @@ mod tests {
                 "Connect a service…",
                 "Settings…",
                 "---",
-                "Quit",
+                "Stop Fono",
             ]
         );
     }
@@ -994,7 +994,7 @@ mod tests {
             "> Language: Auto-detect\n",
             "[x] Auto-detect (clear language list)\n",
             "* Update to v9.9.9\n",
-            "* Quit\n",
+            "* Stop Fono\n",
         ] {
             assert!(out.contains(needle), "missing {needle:?} in rendered tree:\n{out}");
         }

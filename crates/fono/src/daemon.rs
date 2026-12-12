@@ -1134,7 +1134,7 @@ pub async fn run(paths: &Paths, verbosity: Verbosity) -> Result<()> {
     // available — degraded mode (no orchestrator) skips it because
     // there is nothing to drive the live state through.
     // ---------------------------------------------------------------
-    {
+    let action_dispatch = {
         let fsm = Arc::clone(&fsm);
         let tray = Arc::clone(&tray);
         let orch_for_dispatch = orchestrator.clone();
@@ -1192,10 +1192,10 @@ pub async fn run(paths: &Paths, verbosity: Verbosity) -> Result<()> {
                     }
                 }
             }
-        });
-    }
+        })
+    };
 
-    // Every way of stopping the daemon (tray Quit, `fono` asking over IPC,
+    // Every way of stopping the daemon (tray Stop Fono, `fono` asking over IPC,
     // SIGTERM, Ctrl-C) ends the accept loop below the same way, so `run()`
     // returns and its destructors run: the mDNS goodbye, the listeners
     // closing, and the prompt cache writing itself to disk.
@@ -1204,7 +1204,7 @@ pub async fn run(paths: &Paths, verbosity: Verbosity) -> Result<()> {
     // ---------------------------------------------------------------
     // Tray menu actions -> hotkey actions / shutdown.
     // ---------------------------------------------------------------
-    {
+    let tray_dispatch = {
         let action_tx = action_tx.clone();
         let shutdown_tx = shutdown_tx.clone();
         let paths = paths.clone();
@@ -1249,7 +1249,7 @@ pub async fn run(paths: &Paths, verbosity: Verbosity) -> Result<()> {
                         let _ = action_tx.send(HotkeyAction::TogglePressed);
                     }
                     TrayAction::Quit => {
-                        let _ = shutdown_tx.send("quit from the tray");
+                        let _ = shutdown_tx.send("stop requested from the tray");
                     }
                     TrayAction::ShowStatus => notify_last_transcription(&paths),
                     TrayAction::PasteHistory(idx) => paste_history_at(&paths, idx).await,
@@ -1638,8 +1638,8 @@ pub async fn run(paths: &Paths, verbosity: Verbosity) -> Result<()> {
                     }
                 }
             }
-        });
-    }
+        })
+    };
 
     // ---------------------------------------------------------------
     // IPC server
@@ -1710,7 +1710,30 @@ pub async fn run(paths: &Paths, verbosity: Verbosity) -> Result<()> {
         warn!("shutdown did not finish within {SHUTDOWN_GRACE:?}; exiting now");
         std::process::exit(0);
     });
-    // Agents Fono started end with it, rather than lingering as orphans.
+    tray_dispatch.abort();
+    action_dispatch.abort();
+    drop(listener);
+    wake.set_idle(false);
+    let web = web_settings.lock().await.take();
+    if let Some(web) = web {
+        web.shutdown().await;
+    }
+    *llm_ctl.rt.lock().await = LlmRuntime::default();
+    *wyoming_ctl.rt.lock().await = WyomingRuntime::default();
+    let _ = mcp_cancel_tx.send(());
+    // Use normal cancellation to release capture and restore system sound.
+    if let Some(ref orch) = orchestrator {
+        if matches!(
+            fsm.lock().await.state(),
+            FsmState::AssistantRecording
+                | FsmState::AssistantThinking
+                | FsmState::AssistantSpeaking
+                | FsmState::AssistantLive
+        ) {
+            orch.on_assistant_stop().await;
+        }
+        orch.on_cancel().await;
+    }
     agent_jobs.shutdown().await;
     let _ = std::fs::remove_file(paths.ipc_socket());
     Ok(())
@@ -4689,7 +4712,21 @@ async fn spawn_llm_server_if_enabled(
 
 /// Shared slot holding the (lazily started) web settings server handle.
 /// The tray's "Settings…" entry starts the listener on demand.
-type WebSettingsSlot = Arc<tokio::sync::Mutex<Option<fono_net::WebSettingsHandle>>>;
+type WebSettingsSlot = Arc<tokio::sync::Mutex<Option<WebSettings>>>;
+
+struct WebSettings {
+    server: fono_net::WebSettingsHandle,
+    #[cfg(all(target_os = "linux", feature = "realtime"))]
+    study: Arc<crate::study::Study>,
+}
+
+impl WebSettings {
+    async fn shutdown(self) {
+        self.server.shutdown().await;
+        #[cfg(all(target_os = "linux", feature = "realtime"))]
+        self.study.shutdown().await;
+    }
+}
 
 /// Spawn the web settings UI server if `[server.web].enabled = true`.
 /// Returns `None` when disabled or when the listener fails to bind
@@ -4709,7 +4746,7 @@ async fn spawn_web_settings_if_enabled(
     wake: &crate::wake::WakeHandle,
     llm_ctl: &LlmControl,
     wyoming_ctl: &WyomingControl,
-) -> Option<fono_net::WebSettingsHandle> {
+) -> Option<WebSettings> {
     if !config.server.web.enabled {
         return None;
     }
@@ -4754,7 +4791,7 @@ async fn open_settings_web_via_tray(
                 .await;
     }
     if let Some(handle) = guard.as_ref() {
-        open_url(&format!("{}{fragment}", web_settings_url(&handle.local_addr())));
+        open_url(&format!("{}{fragment}", web_settings_url(&handle.server.local_addr())));
     } else {
         fono_core::notify::send(
             "Fono — settings page failed to start",
@@ -4801,7 +4838,7 @@ async fn spawn_web_settings(
     wake: &crate::wake::WakeHandle,
     llm_ctl: &LlmControl,
     wyoming_ctl: &WyomingControl,
-) -> Option<fono_net::WebSettingsHandle> {
+) -> Option<WebSettings> {
     let cfg = &config.server.web;
     let loopback_only = cfg.bind == "127.0.0.1" || cfg.bind == "::1";
     let auth = match crate::api_key_auth::ApiKeyAuth::open(paths) {
@@ -4840,7 +4877,9 @@ async fn spawn_web_settings(
     };
     let hooks = web_settings_hooks(paths, orchestrator, wake, &auth, llm_ctl, wyoming_ctl);
     #[cfg(all(target_os = "linux", feature = "realtime"))]
-    let hooks = fono_net::WebSettingsHooks { study: Some(crate::study::hook(paths)), ..hooks };
+    let study = Arc::new(crate::study::Study::new(paths));
+    #[cfg(all(target_os = "linux", feature = "realtime"))]
+    let hooks = fono_net::WebSettingsHooks { study: Some(study.hook()), ..hooks };
     match fono_net::WebSettingsServer::new(server_cfg, hooks)
         .with_auth(auth.verifier(), auth.usage_sink())
         .start()
@@ -4851,7 +4890,11 @@ async fn spawn_web_settings(
                 "web settings UI listening on http://{} (loopback_only={loopback_only})",
                 handle.local_addr()
             );
-            Some(handle)
+            Some(WebSettings {
+                server: handle,
+                #[cfg(all(target_os = "linux", feature = "realtime"))]
+                study,
+            })
         }
         Err(e) => {
             warn!("web settings server failed to start: {e:#}");

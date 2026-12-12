@@ -31,4 +31,8 @@ Follow the copy-constructor question with «Зачем здесь выделяе
 
 ## Results
 
-The C++ fixture was compiled with `-std=c++17 -Wall -Wextra -Werror` and produced `1 2 3`. The extracted PDF and DOCX fixture content was checked with the same utilities that the application uses. Model answers, Russian pronunciation, real reconnects and acoustic latency are pending Live API evaluation. No `GEMINI_API_KEY` was available in the environment or Fono's secret store. The latency fields in the settings page are instrumentation for the next run. They contain no measurements from this evaluation.
+The C++ fixture was compiled with `-std=c++17 -Wall -Wextra -Werror` and produced `1 2 3`. The extracted PDF and DOCX fixture content was checked with the same utilities that the application uses.
+
+One live turn was run on the installed daemon with a real `GEMINI_API_KEY`: the session opened the microphone, reached `gemini-4-live`, streamed the reply to PipeWire, and returned to listening. The user confirmed hearing the answer, and the session reported no playback errors and no reconnects.
+
+The twenty-question protocol below has **not** been run. No latency samples were recorded for that turn, so there is still no median or p95 figure. Russian pronunciation, a real network reconnect and unplugging the headphones mid-reply are also untested. The latency fields in the settings page are instrumentation for that run and hold no measurements yet.
