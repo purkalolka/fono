@@ -290,7 +290,7 @@ function keyRow(env, lbl, desc) {
     : '<span class="keystatus unset"><span class="dot"></span>Not set</span>'
       + '<button class="btn" type="button" data-key-edit="' + env + '">Set key\u2026</button>';
   return row(lbl || 'API key', (desc || 'Write-only \u2014 stored value is never shown.')
-    + ' <span class="mono hint">' + esc(env) + '</span>', ctl);
+    + ' <span class="mono hint">' + esc(env) + '</span>', ctl, 'key-row');
 }
 function promptRow(lbl, hint, path, dkey, rows) {
   return '<details class="prompt-d"><summary><span class="lbl">' + esc(lbl) + '</span><span class="hint">' + esc(hint) + '</span>'
